@@ -1,632 +1,172 @@
 <!doctype html>
 <html lang="ja">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>Rumi-TIMER!</title>
-<meta name="theme-color" content="#121212">
-<meta name="description" content="ラミーキューブ専用の高機能ターンタイマー">
-
-<!-- PWA設定 -->
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.png">
-<!-- iOS用フルスクリーン設定 -->
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-
-<!-- Fonts -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Roboto+Mono:wght@600;700&display=swap" rel="stylesheet">
-
-<style>
-  :root{
-    --bg:#121212;
-    --panel:#171a1f;
-    --text:#ffffff;
-    --muted:#b7c0cc;
-    --theme:#4f6d8a;
-    --accent:#2a63ff;
-    --danger:#ff3b3b;
-    --mono: "Roboto Mono", monospace;
-    --sans: "Noto Sans JP", system-ui, -apple-system, sans-serif;
-  }
-
-  body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font-family: var(--sans); overflow: hidden;
-    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-  }
-  input, select { user-select: auto; -webkit-user-select: auto; font-family: var(--sans); }
-
-  /* ===== ICONS (SVG) ===== */
-  .icon { width: 28px; height: 28px; fill: currentColor; }
-
-  /* ===== HOME ===== */
-  #home{
-    position: fixed; inset: 0;
-    display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
-    padding-bottom: max(env(safe-area-inset-bottom), 80px);
-    z-index: 60; background: #1a2a6c; transition: opacity 0.3s;
-  }
-  .home-bg{
-    position: fixed; inset: 0; background: url("home-bg.png") center bottom / cover no-repeat; z-index: -1;
-  }
-  .homeCard{ width: 100%; display: flex; justify-content: center; }
-  
-  .homeBtnPrimary{
-    background: linear-gradient(180deg, #ff4d4d, #c41e1e);
-    border: 3px solid #fff; border-radius: 50px;
-    padding: 0 40px; height: 64px;
-    font-size: 20px; font-weight: 800; letter-spacing: 1px; color: white;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-    animation: float 2s infinite ease-in-out;
-    cursor: pointer; will-change: transform;
-    transition: transform 0.1s, filter 0.1s;
-    font-family: var(--sans);
-  }
-  .homeBtnPrimary:active { transform: scale(0.92); filter: brightness(0.9); }
-  @keyframes float { 0% { transform: translateY(0); } 50% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
-
-  #langSwitch {
-    position: absolute; top: max(env(safe-area-inset-top), 20px); right: 20px;
-    background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.3);
-    color: white; padding: 8px 16px; border-radius: 20px;
-    font-family: var(--mono); font-size: 14px; cursor: pointer;
-    backdrop-filter: blur(4px); transition: transform 0.1s;
-  }
-  #langSwitch:active { transform: scale(0.95); }
-  #home.hidden{ opacity: 0; pointer-events: none; }
-
-  /* ===== PLAY ===== */
-  #play{
-    position: fixed; inset: 0;
-    background: radial-gradient(circle at 50% 40%, rgba(255,255,255,.04), transparent 60%), var(--bg);
-    border: 8px solid rgba(255,255,255,.06);
-    transition: border-color 0.2s, transform 0.1s;
-    transform-origin: center;
-  }
-  #play.active-press { transform: scale(0.97); border-color: rgba(255,255,255,0.15); }
-  #play.theming{ border-color: color-mix(in srgb, var(--theme) 70%, rgba(255,255,255,.1)); }
-
-  #progressOuter{ position: absolute; top: 0; left: 0; right: 0; height: 10px; background: rgba(255,255,255,.06); overflow: hidden; }
-  #progressFill{ height: 100%; width: 0%; background: #fff; transition: width 0.2s linear; }
-
-  #topControls {
-    position: absolute; 
-    top: max(env(safe-area-inset-top), 24px);
-    left: 0; right: 0;
-    display: flex; justify-content: space-between; 
-    padding: 0 24px;
-    pointer-events: none;
-    z-index: 10;
-  }
-  .controlBtn {
-    pointer-events: auto;
-    width: 54px; height: 54px;
-    border-radius: 50%;
-    background: rgba(0,0,0,0.5); border: 2px solid rgba(255,255,255,0.2);
-    color: white;
-    display: flex; align-items: center; justify-content: center;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    cursor: pointer;
-    transition: transform 0.1s, background 0.1s, border-color 0.1s;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-  }
-  .controlBtn:active { transform: scale(0.85); background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.5); }
-
-  #centerTap{
-    position: absolute; inset: 0;
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    text-align:center; -webkit-touch-callout: none;
-  }
-
-  #time{
-    font-family: var(--mono); font-weight: 700;
-    font-size: min(24vw, 180px); line-height: 1; margin-top:10px;
-    text-shadow: 0 10px 40px rgba(0,0,0,.6); font-variant-numeric: tabular-nums;
-  }
-  #playerName{
-    margin-top: 10px; font-family: var(--mono); font-weight: 700;
-    font-size: min(10vw, 50px); text-shadow: 0 2px 10px rgba(0,0,0,.5);
-  }
-  #hint{
-    position: absolute; bottom: max(env(safe-area-inset-bottom), 30px);
-    font-size: 13px; color: var(--muted); opacity: .7;
-    pointer-events: none; width: 90%; letter-spacing: 0.5px;
-  }
-
-  .warning #time{ color: #ff4d4d; animation: pulse .75s infinite; }
-  @keyframes pulse{ 50%{ transform: scale(1.05); } }
-  .timeoutFlash #play{ box-shadow: inset 0 0 0 2px rgba(255,255,255,.1), 0 0 60px rgba(255,77,77,.4); background-color: rgba(255,0,0,0.15); }
-  
-  .ripple{
-    position:absolute; border-radius: 50%; background: rgba(255,255,255,.12);
-    transform: scale(0); animation: ripple .4s ease-out; pointer-events:none;
-  }
-  @keyframes ripple{ to { transform: scale(1.8); opacity: 0; } }
-
-  /* ===== PAUSE OVERLAY ===== */
-  #pauseOverlay {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.65);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    opacity: 0; visibility: hidden; pointer-events: none;
-    transition: opacity 0.2s, visibility 0s 0.2s;
-  }
-  #pauseOverlay.open {
-    opacity: 1; visibility: visible; pointer-events: auto;
-    transition: opacity 0.2s, visibility 0s 0s;
-  }
-  
-  .pauseTitle { 
-    font-size: 32px; font-weight: 900; margin-bottom: 40px; 
-    letter-spacing: 4px; color: #fff; text-shadow: 0 4px 15px rgba(0,0,0,0.5);
-  }
-  
-  /* ボタンを大きく、間隔を広く */
-  .pauseMenu { 
-    display: flex; flex-direction: column; gap: 20px; 
-    width: min(320px, 85%); 
-  }
-  
-  #pauseOverlay .btn {
-    height: 68px; /* 通常より高く */
-    font-size: 18px;
-    letter-spacing: 1px;
-    border-radius: 18px;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.3);
-  }
-
-  /* ===== SETTINGS ===== */
-  #settingsBackdrop{
-    position: fixed; inset: 0; background: rgba(0,0,0,.85);
-    backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center;
-    padding: 16px; z-index: 100;
-    opacity: 0; visibility: hidden; pointer-events: none;
-    transition: opacity 0.25s, visibility 0s 0.25s;
-  }
-  #settingsBackdrop.open{
-    opacity: 1; visibility: visible; pointer-events: auto;
-    transition: opacity 0.25s, visibility 0s 0s;
-  }
-  #settingsModal{
-    width: min(600px, 100%); background: var(--panel);
-    border: 1px solid rgba(255,255,255,.15); border-radius: 24px;
-    display: flex; flex-direction: column; max-height: 85vh;
-    box-shadow: 0 20px 60px rgba(0,0,0,.7);
-    transform: translateY(30px) scale(0.95); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  #settingsBackdrop.open #settingsModal { transform: translateY(0) scale(1); }
-  #settingsBody{ padding: 20px; overflow-y: auto; }
-  
-  .grid{ display:grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .playersGrid{ display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); }
-  label{ display:block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 700;}
-  input, select{
-    width:100%; height: 50px; padding: 0 16px; border-radius: 12px;
-    border: 1px solid rgba(255,255,255,.15); background: rgba(0,0,0,.3); color: white;
-    font-size: 16px; outline: none; box-sizing: border-box;
-  }
-  .playerWrap.hidden{ display:none; }
-  #settingsFooter{
-    padding: 16px 20px; background: rgba(20,20,25,.95);
-    border-top: 1px solid rgba(255,255,255,.1); display:flex; gap: 10px;
-    padding-bottom: max(env(safe-area-inset-bottom), 16px);
-  }
-  
-  .btn{
-    flex:1; height: 54px; border-radius: 14px; border:none;
-    font-weight:700; font-size:16px; cursor:pointer; color: white;
-    transition: transform 0.1s, filter 0.1s; font-family: var(--sans);
-    display: flex; align-items: center; justify-content: center;
-  }
-  .btn:active { transform: scale(0.96); filter: brightness(0.9); }
-  .btnPrimary{ background: #2a63ff; box-shadow: 0 4px 12px rgba(42,99,255,0.3); }
-  .btnSecondary{ background: rgba(255,255,255,.1); }
-  .btnDanger{ background: rgba(255,77,77,.15); color: #ff6666; }
-  
-  .btnWin { background: linear-gradient(135deg, #ffd700, #ffa500); color: #000; box-shadow: 0 4px 15px rgba(255, 215, 0, 0.4); font-weight: 900 !important; }
-
-  /* CONFETTI CANVAS */
-  #confettiCanvas { position: fixed; inset: 0; pointer-events: none; z-index: 200; }
-
-  /* PLAYER SWITCH ANIMATION */
-  @keyframes switchIn {
-    from { opacity: 0; transform: translateY(10px) scale(0.97); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
-  }
-  .switch-anim { animation: switchIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both; }
-
-  /* TIME LIMIT VALIDATION */
-  #limit.input-error {
-    border-color: var(--danger);
-    box-shadow: 0 0 0 2px rgba(255,59,59,0.35);
-    animation: shake 0.3s ease;
-  }
-  #limitError { font-size: 11px; color: var(--danger); margin-top: 4px; min-height: 16px; display: block; }
-  @keyframes shake {
-    0%,100% { transform: translateX(0); }
-    25%     { transform: translateX(-5px); }
-    75%     { transform: translateX(5px); }
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f6f5c">
+  <meta name="description" content="ラミィキューブの対戦に使える、シンプルなターンタイマーです。">
+  <title>Rumi Timer</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
 </head>
-
 <body>
-  <!-- HOME -->
-  <div id="home">
-    <div class="home-bg"></div>
-    <button id="langSwitch">🇯🇵 日本語</button>
-    <div class="homeCard">
-      <button id="goTimer" class="homeBtnPrimary">ゲーム開始</button>
-    </div>
-  </div>
+  <div class="app">
+    <header class="app-header">
+      <h1>Rumi Timer</h1>
 
-  <!-- PLAY -->
-  <div id="play" class="theming">
-    <div id="progressOuter"><div id="progressFill"></div></div>
-    
-    <!-- TOP ICONS -->
-    <div id="topControls">
-      <button id="btnPause" class="controlBtn" aria-label="Pause">
-        <svg class="icon" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-      </button>
-      <button id="btnMute" class="controlBtn" aria-label="Mute">
-        <svg class="icon" id="iconSound" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
-      </button>
-    </div>
+      <nav class="mode-tabs" aria-label="タイマーのモード">
+        <button type="button" id="btnTurnMode" class="mode-tab is-active" aria-label="ターンモードに切り替える" aria-pressed="true">
+          ターンモード
+        </button>
+        <button type="button" id="btnSimpleMode" class="mode-tab" aria-label="シンプルタイマーに切り替える" aria-pressed="false">
+          シンプルタイマー
+        </button>
+      </nav>
 
-    <div id="centerTap">
-      <div id="time">0:00</div>
-      <div id="playerName">-</div>
-      <div id="hint">タップ: 次へ / 3回: 戻る / 長押し: 設定</div>
-    </div>
-  </div>
-
-  <!-- PAUSE OVERLAY -->
-  <div id="pauseOverlay">
-    <div id="pauseTitle" class="pauseTitle">PAUSED</div>
-    <div class="pauseMenu">
-      <button id="btnResume" class="btn btnPrimary">再開</button>
-      <button id="btnWin" class="btn btnWin">🏆 ゲーム終了 (勝利)</button>
-      <button id="btnQuit" class="btn btnSecondary">ホームへ戻る</button>
-    </div>
-  </div>
-
-  <!-- SETTINGS -->
-  <div id="settingsBackdrop">
-    <div id="settingsModal">
-      <div style="padding: 20px 20px 0;"><h2 id="lblSettingsTitle">設定</h2></div>
-      <div id="settingsBody">
-        <div class="grid">
-          <div><label id="lblCount">参加人数</label><select id="count"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></div>
-          <div><label id="lblLimit">制限時間（秒）</label><input id="limit" type="number" value="60" min="5" max="600"><span id="limitError"></span></div>
-        </div>
-        <div class="playersGrid" id="playersGrid">
-          <div class="playerWrap" data-p="1"><label id="lblP1">プレイヤー1</label><input class="pname" id="p1" value="P1"></div>
-          <div class="playerWrap" data-p="2"><label id="lblP2">プレイヤー2</label><input class="pname" id="p2" value="P2"></div>
-          <div class="playerWrap" data-p="3"><label id="lblP3">プレイヤー3</label><input class="pname" id="p3" value="P3"></div>
-          <div class="playerWrap" data-p="4"><label id="lblP4">プレイヤー4</label><input class="pname" id="p4" value="P4"></div>
-          <div class="playerWrap" data-p="5"><label id="lblP5">プレイヤー5</label><input class="pname" id="p5" value="P5"></div>
-        </div>
+      <div class="header-actions">
+        <button type="button" id="btnSettings" aria-label="設定を開く" aria-expanded="false" aria-controls="settingsPanel">
+          設定
+        </button>
+        <button type="button" id="btnFullscreen" aria-label="全画面表示にする" aria-pressed="false">
+          全画面
+        </button>
       </div>
-      <div id="settingsFooter">
-        <button id="reset" class="btn btnDanger">リセット</button>
-        <button id="close" class="btn btnSecondary">戻る</button>
-        <button id="start" class="btn btnPrimary">スタート</button>
-      </div>
-    </div>
+    </header>
+
+    <main>
+      <section class="timer-stage" aria-label="タイマー">
+        <div id="currentPlayer" class="current-player">
+          <span id="playerColor" class="player-color" aria-hidden="true"></span>
+          <span id="playerName">プレイヤー 1</span>
+          <span class="current-player-label">の番</span>
+        </div>
+
+        <div id="timeDisplay" class="time-display" role="timer" aria-label="残り時間" aria-atomic="true">
+          01:00
+        </div>
+
+        <div
+          id="progressBar"
+          class="progress-bar"
+          role="progressbar"
+          aria-label="残り時間の割合"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="100"
+        >
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+
+        <p id="statusText" class="status-text" aria-live="polite" aria-atomic="true">
+          準備ができたら始めましょう
+        </p>
+
+        <div class="timer-controls">
+          <button type="button" id="btnNext" class="primary-button" aria-label="次の人へ進む">
+            次の人へ
+          </button>
+          <div class="secondary-controls">
+            <button type="button" id="btnPrev" aria-label="前の人へ戻る">
+              前へ戻る
+            </button>
+            <button type="button" id="btnPause" aria-label="タイマーを一時停止または再開する">
+              一時停止
+            </button>
+            <button type="button" id="btnReset" aria-label="タイマーのリセットを確認する">
+              リセット
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="duration-settings" aria-labelledby="durationHeading">
+        <h2 id="durationHeading">時間を設定</h2>
+        <div class="preset-chips" aria-label="時間のプリセット">
+          <button type="button" class="preset-chip" data-seconds="30" aria-label="30秒に設定する" aria-pressed="false">30秒</button>
+          <button type="button" class="preset-chip is-active" data-seconds="60" aria-label="1分に設定する" aria-pressed="true">1分</button>
+          <button type="button" class="preset-chip" data-seconds="120" aria-label="2分に設定する" aria-pressed="false">2分</button>
+          <button type="button" class="preset-chip" data-seconds="180" aria-label="3分に設定する" aria-pressed="false">3分</button>
+        </div>
+
+        <form id="customTimeForm" class="custom-time-form">
+          <fieldset>
+            <legend>カスタム時間</legend>
+            <label for="customMinutes">分</label>
+            <input type="number" id="customMinutes" name="minutes" min="0" max="999" step="1" value="1" inputmode="numeric">
+            <label for="customSeconds">秒</label>
+            <input type="number" id="customSeconds" name="seconds" min="0" max="59" step="1" value="0" inputmode="numeric">
+            <button type="submit" id="btnApplyTime" aria-label="カスタム時間の設定を適用する">
+              設定を適用
+            </button>
+          </fieldset>
+        </form>
+      </section>
+
+      <section id="playersEditor" class="players-editor" aria-labelledby="playersHeading">
+        <h2 id="playersHeading">プレイヤー</h2>
+        <label for="playerCount">人数</label>
+        <select id="playerCount" name="playerCount">
+          <option value="2" selected>2人</option>
+          <option value="3">3人</option>
+          <option value="4">4人</option>
+          <option value="5">5人</option>
+          <option value="6">6人</option>
+        </select>
+
+        <div id="playerInputs" class="player-inputs">
+          <div class="player-input">
+            <label for="player1">プレイヤー 1</label>
+            <input type="text" id="player1" name="player1" value="プレイヤー 1" maxlength="30" autocomplete="off">
+          </div>
+          <div class="player-input">
+            <label for="player2">プレイヤー 2</label>
+            <input type="text" id="player2" name="player2" value="プレイヤー 2" maxlength="30" autocomplete="off">
+          </div>
+          <div class="player-input" hidden>
+            <label for="player3">プレイヤー 3</label>
+            <input type="text" id="player3" name="player3" value="プレイヤー 3" maxlength="30" autocomplete="off">
+          </div>
+          <div class="player-input" hidden>
+            <label for="player4">プレイヤー 4</label>
+            <input type="text" id="player4" name="player4" value="プレイヤー 4" maxlength="30" autocomplete="off">
+          </div>
+          <div class="player-input" hidden>
+            <label for="player5">プレイヤー 5</label>
+            <input type="text" id="player5" name="player5" value="プレイヤー 5" maxlength="30" autocomplete="off">
+          </div>
+          <div class="player-input" hidden>
+            <label for="player6">プレイヤー 6</label>
+            <input type="text" id="player6" name="player6" value="プレイヤー 6" maxlength="30" autocomplete="off">
+          </div>
+        </div>
+      </section>
+
+      <section id="settingsPanel" class="settings-panel" aria-labelledby="settingsHeading" hidden>
+        <h2 id="settingsHeading">設定</h2>
+        <div class="setting">
+          <label for="soundEnabled">サウンド</label>
+          <input type="checkbox" id="soundEnabled" checked>
+        </div>
+        <div class="setting">
+          <label for="vibrationEnabled">バイブレーション</label>
+          <input type="checkbox" id="vibrationEnabled" checked>
+        </div>
+        <div class="setting">
+          <label for="warningSoundEnabled">残り時間の警告音</label>
+          <input type="checkbox" id="warningSoundEnabled" checked>
+        </div>
+      </section>
+
+      <section class="help" aria-labelledby="helpHeading">
+        <h2 id="helpHeading">使い方</h2>
+        <p>時間とプレイヤーを設定し、手番が終わったら「次の人へ」を押します。必要に応じて一時停止やリセットができます。</p>
+        <p>一人で時間を計るときは「シンプルタイマー」を選んでください。</p>
+      </section>
+    </main>
+
+    <div id="srAnnouncements" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
   </div>
-
-  <canvas id="confettiCanvas"></canvas>
-
-<script>
-(() => {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-
-  const $ = (id) => document.getElementById(id);
-  const play = $("play");
-  const timeEl = $("time");
-  const nameEl = $("playerName");
-  const progressFill = $("progressFill");
-  const langBtn = $("langSwitch");
-  const iconSound = $("iconSound");
-  
-  const pauseOverlay = $("pauseOverlay");
-  const btnPause = $("btnPause");
-  const btnResume = $("btnResume");
-  const btnQuit = $("btnQuit");
-  const btnWin = $("btnWin");
-
-  const THEME = ["#ff4d4d", "#2a63ff", "#ffd24d", "#57d6a3", "#b070ff"];
-
-  const CONFIG = {
-    HOLD_DURATION:    1500,
-    TAP_DEBOUNCE:      250,
-    WARNING_THRESHOLD:  10,
-    FLASH_DURATION:    400,
-    WIN_DELAY:        2500,
-    LIMIT_MIN:           5,
-    LIMIT_MAX:         600,
-  };
-
-  let players = [];
-  let limit = 60;
-  let idx = 0;
-  let remaining = 0;
-  let timer = null;
-  let playing = false;
-  let paused = false;
-  let fromGame = false;
-  let currentLang = "jp";
-  let muted = false;
-
-  const TRANS = {
-    jp: {
-      langLabel: "🇯🇵 日本語", goTimer: "ゲーム開始", hint: "タップ: 次へ / 3回: 戻る / 長押し: 設定",
-      lblSettingsTitle: "設定", lblCount: "参加人数", lblLimit: "制限時間（秒）",
-      reset: "リセット", close: "戻る", start: "スタート",
-      pause: "一時停止", resume: "再開", quit: "ホームへ", win: "🏆 ゲーム終了 (勝利)"
-    },
-    en: {
-      langLabel: "🇺🇸 English", goTimer: "GAME START", hint: "TAP: NEXT / TRIPLE: BACK / HOLD: SETTINGS",
-      lblSettingsTitle: "SETTINGS", lblCount: "PLAYERS", lblLimit: "TIME LIMIT (sec)",
-      reset: "RESET", close: "BACK", start: "START GAME",
-      pause: "PAUSED", resume: "RESUME", quit: "HOME", win: "🏆 FINISH (WINNER!)"
-    }
-  };
-
-  // Audio
-  let actx = null;
-  const getCtx = () => { if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); return actx; };
-  const vibrate = (p) => { if("vibrate" in navigator) navigator.vibrate(p); };
-  const tone = (ms, freq, type, gainVol=0.05) => {
-    if(muted) return;
-    try {
-      const c = getCtx(); const o = c.createOscillator(); const g = c.createGain();
-      o.type = type; o.frequency.value = freq; const now = c.currentTime;
-      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(gainVol, now+0.01);
-      g.gain.exponentialRampToValueAtTime(0.001, now+ms/1000);
-      o.connect(g); g.connect(c.destination); o.start(now); o.stop(now+ms/1000+0.1);
-      setTimeout(() => { o.disconnect(); g.disconnect(); }, ms+200);
-    } catch(e){}
-  };
-
-  const sounds = {
-    click: () => tone(80, 1100, "square", 0.04),
-    back: () => tone(90, 740, "square", 0.04),
-    warn: () => tone(50, 1400, "square", 0.03),
-    alarm: () => { tone(250, 520, "sawtooth", 0.05); setTimeout(()=>tone(250, 420, "sawtooth", 0.05), 280); vibrate([200,100,200]); },
-    open: () => tone(150, 600, "sine", 0.05),
-    win: () => {
-      if(muted) return;
-      setTimeout(()=>tone(200, 523, "square"), 0);
-      setTimeout(()=>tone(200, 659, "square"), 200);
-      setTimeout(()=>tone(400, 784, "square"), 400);
-      setTimeout(()=>tone(600, 1046, "square"), 800);
-    }
-  };
-
-  // --- Confetti Logic ---
-  const fireConfetti = () => {
-    const canvas = $("confettiCanvas");
-    const ctx = canvas.getContext("2d");
-    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
-    const particles = [];
-    const colors = ['#ff4d4d', '#2a63ff', '#ffd24d', '#57d6a3', '#ffffff'];
-    
-    for(let i=0; i<150; i++){
-      particles.push({
-        x: canvas.width/2, y: canvas.height/2,
-        vx: (Math.random()-0.5)*15, vy: (Math.random()-0.5)*15 - 5,
-        color: colors[Math.floor(Math.random()*colors.length)],
-        size: Math.random()*8+4, life: 100
-      });
-    }
-
-    const draw = () => {
-      ctx.clearRect(0,0,canvas.width,canvas.height);
-      let active = false;
-      particles.forEach(p => {
-        if(p.life > 0){
-          active = true;
-          p.x += p.vx; p.y += p.vy; p.vy += 0.3; p.life--;
-          ctx.fillStyle = p.color;
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
-        }
-      });
-      if(active) requestAnimationFrame(draw);
-      else ctx.clearRect(0,0,canvas.width,canvas.height);
-    };
-    draw();
-  };
-
-  // --- Logic ---
-  const applyLang = () => {
-    const t = TRANS[currentLang];
-    langBtn.textContent = t.langLabel;
-    $("goTimer").textContent = t.goTimer; $("hint").textContent = t.hint;
-    $("lblSettingsTitle").textContent = t.lblSettingsTitle; $("lblCount").textContent = t.lblCount; $("lblLimit").textContent = t.lblLimit;
-    $("reset").textContent = t.reset; $("close").textContent = t.close; $("start").textContent = t.start;
-    $("pauseTitle").textContent = t.pause; 
-    btnResume.textContent = t.resume; btnQuit.textContent = t.quit; btnWin.textContent = t.win;
-    
-    for(let i=1; i<=5; i++) $(`lblP${i}`).textContent = currentLang==="jp" ? `プレイヤー${i}` : `PLAYER ${i}`;
-    localStorage.setItem("rumi_lang", currentLang);
-  };
-
-  const updateUI = () => {
-    const m = Math.floor(remaining/60); const s = remaining % 60;
-    timeEl.textContent = `${m}:${String(s).padStart(2,"0")}`;
-    nameEl.textContent = players[idx] || "-";
-    const c = THEME[idx % THEME.length] || "#fff";
-    document.documentElement.style.setProperty("--theme", c);
-    play.classList.add("theming");
-    progressFill.style.background = c;
-    progressFill.style.width = limit > 0 ? `${(remaining/limit)*100}%` : "0%";
-  };
-
-  const tick = () => {
-    if(!playing || paused) return;
-    if(remaining <= CONFIG.WARNING_THRESHOLD && remaining > 0) { sounds.warn(); document.body.classList.add("warning"); }
-    else document.body.classList.remove("warning");
-    remaining--;
-    updateUI();
-    if(remaining < 0) {
-      clearInterval(timer); remaining = 0; updateUI(); sounds.alarm();
-      document.body.classList.add("timeoutFlash");
-      setTimeout(()=>document.body.classList.remove("timeoutFlash"), CONFIG.FLASH_DURATION);
-    }
-  };
-
-  const startTurn = () => {
-    clearInterval(timer); remaining = limit; document.body.classList.remove("warning");
-    updateUI(); timer = setInterval(tick, 1000);
-  };
-
-  const saveSettings = () => {
-    localStorage.setItem("rumi_count",   $("count").value);
-    localStorage.setItem("rumi_limit",   $("limit").value);
-    const names = [...document.querySelectorAll(".pname")].map(inp => inp.value);
-    localStorage.setItem("rumi_players", JSON.stringify(names));
-  };
-
-  const validateLimit = () => {
-    const raw = Number($("limit").value);
-    const limitEl = $("limit");
-    const errEl = $("limitError");
-    if(!raw || raw < CONFIG.LIMIT_MIN || raw > CONFIG.LIMIT_MAX) {
-      limitEl.classList.add("input-error");
-      errEl.textContent = currentLang === "jp"
-        ? `${CONFIG.LIMIT_MIN}〜${CONFIG.LIMIT_MAX}秒で入力してください`
-        : `Enter ${CONFIG.LIMIT_MIN}–${CONFIG.LIMIT_MAX} seconds`;
-      setTimeout(() => limitEl.classList.remove("input-error"), 600);
-      return false;
-    }
-    limitEl.classList.remove("input-error");
-    errEl.textContent = "";
-    return true;
-  };
-
-  const animateSwitch = () => {
-    [timeEl, nameEl].forEach(el => {
-      el.classList.remove("switch-anim");
-      void el.offsetWidth;
-      el.classList.add("switch-anim");
-    });
-  };
-
-  const next = () => { idx = (idx+1)%players.length; sounds.click(); animateSwitch(); startTurn(); };
-  const prev = () => { idx = (idx-1+players.length)%players.length; sounds.back(); animateSwitch(); startTurn(); };
-
-  // --- Controls ---
-  const toggleMute = () => {
-    muted = !muted;
-    const path = muted 
-      ? "M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"
-      : "M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z";
-    $("iconSound").innerHTML = `<path d="${path}"/>`;
-  };
-
-  const doPause = () => {
-    if(!playing) return;
-    paused = true; clearInterval(timer);
-    pauseOverlay.classList.add("open");
-  };
-
-  const doResume = () => {
-    paused = false; pauseOverlay.classList.remove("open");
-    timer = setInterval(tick, 1000);
-  };
-
-  const doQuit = () => {
-    pauseOverlay.classList.remove("open");
-    play.classList.remove("active-press");
-    playing = false; paused = false; clearInterval(timer);
-    $("home").classList.remove("hidden");
-  };
-
-  const doWin = () => {
-    pauseOverlay.classList.remove("open");
-    playing = false; paused = false; clearInterval(timer);
-    fireConfetti();
-    sounds.win();
-    setTimeout(() => { $("home").classList.remove("hidden"); }, CONFIG.WIN_DELAY);
-  };
-
-  // --- Listeners ---
-  $("btnPause").onclick = doPause;
-  $("btnMute").onclick = toggleMute;
-  btnResume.onclick = doResume;
-  btnQuit.onclick = doQuit;
-  btnWin.onclick = doWin;
-  
-  langBtn.onclick = () => { currentLang = currentLang==="jp"?"en":"jp"; sounds.click(); applyLang(); };
-  $("goTimer").onclick = () => { getCtx().resume(); fromGame=false; $("home").classList.add("hidden"); $("settingsBackdrop").classList.add("open"); };
-  
-  $("start").onclick = () => {
-    if(!validateLimit()) return;
-    if('wakeLock' in navigator) navigator.wakeLock.request('screen').catch(()=>{});
-    saveSettings();
-    const cVal = $("count").value;
-    limit = Number($("limit").value);
-    players = [...document.querySelectorAll(".pname")]
-      .slice(0, Number(cVal))
-      .map((inp, i) => inp.value || `P${i+1}`);
-
-    idx = 0; playing = true; paused = false; fromGame = false;
-    $("settingsBackdrop").classList.remove("open");
-    startTurn();
-  };
-
-  $("close").onclick = () => {
-    $("settingsBackdrop").classList.remove("open");
-    if(fromGame) {
-      fromGame=false; playing=true; timer = setInterval(tick, 1000);
-    } else {
-      $("home").classList.remove("hidden");
-    }
-  };
-  $("reset").onclick = () => { localStorage.removeItem("rumi_players"); [...document.querySelectorAll(".pname")].forEach((p,i)=>p.value=`P${i+1}`); sounds.back(); };
-  $("count").onchange = () => { const n = Number($("count").value); [...document.querySelectorAll(".playerWrap")].forEach((w,i)=>w.classList.toggle("hidden", i>=n)); };
-
-  // Tap Logic
-  let tapCnt=0, tapTimer=null, holdTimer=null;
-  const zone = $("centerTap");
-  
-  zone.onpointerdown = (e) => {
-    if(!playing || paused) return;
-    play.classList.add("active-press"); setTimeout(()=>play.classList.remove("active-press"),100);
-    const r = document.createElement("div"); r.className="ripple";
-    const s = Math.max(window.innerWidth, window.innerHeight);
-    r.style.width=r.style.height=`${s}px`; r.style.left=`${e.clientX-s/2}px`; r.style.top=`${e.clientY-s/2}px`;
-    play.appendChild(r); setTimeout(()=>r.remove(),500);
-
-    holdTimer = setTimeout(()=>{
-      holdTimer=null; fromGame=true; playing=false; clearInterval(timer); sounds.open();
-      $("settingsBackdrop").classList.add("open");
-    }, CONFIG.HOLD_DURATION);
-  };
-  const clearHold = () => { if(holdTimer){ clearTimeout(holdTimer); holdTimer=null; }};
-  zone.onpointerup = zone.onpointercancel = zone.onpointerleave = clearHold;
-  zone.onclick = () => {
-    if(!playing || paused) return;
-    tapCnt++; if(tapTimer) clearTimeout(tapTimer);
-    tapTimer = setTimeout(()=>{ if(tapCnt>=3) prev(); else next(); tapCnt=0; }, CONFIG.TAP_DEBOUNCE);
-  };
-
-  // Init
-  try{
-    const sl = localStorage.getItem("rumi_lang"); if(sl) currentLang=sl;
-    const sc = localStorage.getItem("rumi_count"); if(sc) $("count").value=sc;
-    const sli = localStorage.getItem("rumi_limit"); if(sli) $("limit").value=sli;
-    const sp = JSON.parse(localStorage.getItem("rumi_players"));
-    if(sp) sp.forEach((n,i)=>{ if(document.querySelectorAll(".pname")[i]) document.querySelectorAll(".pname")[i].value=n; });
-  }catch(e){}
-  applyLang(); $("count").onchange();
-})();
-</script>
 </body>
 </html>
