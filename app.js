@@ -634,3 +634,32 @@
     say("ホーム画面に追加しました");
   });
 })();
+
+// タイトル画面: 起動時はタイトルを表示し、「はじめる」でタイマーへ。
+// タイマー本体とは独立に動き、ヘッダーの「タイトル」ボタンで戻れる。
+(() => {
+  "use strict";
+  var titleScreen = document.getElementById("titleScreen");
+  var appMain = document.getElementById("appMain");
+  var btnStart = document.getElementById("btnStart");
+  var btnBack = document.getElementById("btnBackToTitle");
+  if (!titleScreen || !appMain) return;
+
+  function showTimer() {
+    titleScreen.hidden = true;
+    appMain.hidden = false;
+    var next = document.getElementById("btnNext");
+    if (next) next.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  function showTitle() {
+    appMain.hidden = true;
+    titleScreen.hidden = false;
+    if (btnStart) btnStart.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  if (btnStart) btnStart.addEventListener("click", showTimer);
+  if (btnBack) btnBack.addEventListener("click", showTitle);
+})();

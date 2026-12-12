@@ -1,9 +1,10 @@
-const CACHE_NAME = 'rumi-timer-v3';
+const CACHE_NAME = 'rumi-timer-v4';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './title.jpg',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'

@@ -12,7 +12,24 @@
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="app">
+  <section id="titleScreen" class="title-screen" aria-label="タイトル画面">
+    <img class="title-art" src="title.jpg" alt="Rumi-TIMER! のキービジュアル" width="720" height="1080">
+    <p class="title-name">Rumi Timer</p>
+    <p class="title-tagline">タップで、次のターンへ。</p>
+    <p class="title-sub">ラミィキューブ用ターンタイマー</p>
+    <button type="button" id="btnStart" class="title-start" aria-label="タイマーをはじめる">
+      はじめる
+    </button>
+  </section>
+
+  <noscript>
+    <style>
+      #titleScreen { display: none !important; }
+      #appMain { display: block !important; }
+    </style>
+  </noscript>
+
+  <div class="app" id="appMain" hidden>
     <header class="app-header">
       <h1>Rumi Timer</h1>
 
@@ -26,6 +43,9 @@
       </nav>
 
       <div class="header-actions">
+        <button type="button" id="btnBackToTitle" aria-label="タイトル画面に戻る">
+          タイトル
+        </button>
         <button type="button" id="btnSettings" aria-label="設定を開く" aria-expanded="false" aria-controls="settingsPanel">
           設定
         </button>
