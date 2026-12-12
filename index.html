@@ -164,6 +164,18 @@
         <p>時間とプレイヤーを設定し、手番が終わったら「次の人へ」を押します。必要に応じて一時停止やリセットができます。</p>
         <p>一人で時間を計るときは「シンプルタイマー」を選んでください。</p>
       </section>
+
+      <section class="share-box" aria-labelledby="shareHeading">
+        <h2 id="shareHeading">みんなに教える</h2>
+        <p>このタイマーはURLを送るだけで、相手もインストールなしですぐ使えます。</p>
+        <div class="share-actions">
+          <button type="button" id="btnShare" aria-label="このタイマーを共有する">共有する</button>
+          <button type="button" id="btnCopyUrl" aria-label="このタイマーのURLをコピーする">URLをコピー</button>
+          <button type="button" id="btnInstall" aria-label="ホーム画面に追加する" hidden>ホーム画面に追加</button>
+        </div>
+        <p id="shareStatus" class="share-status" aria-live="polite" aria-atomic="true"></p>
+        <p class="share-hint">iPhoneでは Safari の共有ボタンから「ホーム画面に追加」を選ぶと、アプリのように使えます。</p>
+      </section>
     </main>
 
     <div id="srAnnouncements" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>

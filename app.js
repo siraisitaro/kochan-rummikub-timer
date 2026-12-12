@@ -546,3 +546,91 @@
     });
   }
 })();
+
+// 共有導線（本体には依存しない独立スクリプト）
+// Web Share API / URLコピー / PWAインストール案内を提供する。
+// 対応していない環境では静かに無効化し、本体のタイマー動作には一切影響しない。
+(() => {
+  "use strict";
+
+  var SHARE_URL = "https://rumi-timer.siraisitaro.workers.dev/";
+  var SHARE_TITLE = "Rumi Timer（ラミータイマー）";
+  var SHARE_TEXT = "ラミィキューブ用のターンタイマー。インストール不要で開いてすぐ使えます。";
+
+  var btnShare = document.getElementById("btnShare");
+  var btnCopy = document.getElementById("btnCopyUrl");
+  var btnInstall = document.getElementById("btnInstall");
+  var status = document.getElementById("shareStatus");
+  if (!btnShare && !btnCopy && !btnInstall) return;
+
+  function say(message) {
+    if (status) status.textContent = message;
+  }
+
+  function copyUrl() {
+    function done() { say("URLをコピーしました"); }
+    function failed() { say("コピーできませんでした。URLはこちら: " + SHARE_URL); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(SHARE_URL).then(done, function () {
+        fallbackCopy() ? done() : failed();
+      });
+    } else {
+      fallbackCopy() ? done() : failed();
+    }
+  }
+
+  function fallbackCopy() {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = SHARE_URL;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "absolute";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return !!ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  if (btnShare) {
+    if (typeof navigator.share !== "function") {
+      // 共有APIが無い環境では「URLをコピー」に役割を寄せる
+      btnShare.hidden = true;
+    } else {
+      btnShare.addEventListener("click", function () {
+        navigator.share({ title: SHARE_TITLE, text: SHARE_TEXT, url: SHARE_URL })
+          .catch(function () { /* ユーザーがキャンセルした場合は何もしない */ });
+      });
+    }
+  }
+
+  if (btnCopy) {
+    btnCopy.addEventListener("click", copyUrl);
+  }
+
+  // PWAインストール: beforeinstallprompt が来たときだけボタンを出す
+  var deferredPrompt = null;
+  window.addEventListener("beforeinstallprompt", function (event) {
+    event.preventDefault();
+    deferredPrompt = event;
+    if (btnInstall) btnInstall.hidden = false;
+  });
+  if (btnInstall) {
+    btnInstall.addEventListener("click", function () {
+      if (!deferredPrompt) {
+        say("ブラウザのメニューから「ホーム画面に追加」を選んでください");
+        return;
+      }
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function () { deferredPrompt = null; });
+    });
+  }
+  window.addEventListener("appinstalled", function () {
+    if (btnInstall) btnInstall.hidden = true;
+    say("ホーム画面に追加しました");
+  });
+})();

@@ -405,3 +405,36 @@ body.finished {
     scroll-behavior: auto !important;
   }
 }
+
+/* 共有セクション */
+.share-box {
+  margin-block: 1.5rem;
+  padding: 1rem;
+  border: 1px solid #475569;
+  border-radius: 16px;
+  background: var(--surface, #1e293b);
+  color: var(--muted, #cbd5e1);
+  line-height: 1.6;
+}
+
+.share-box h2 {
+  color: #f8fafc;
+  margin-top: 0;
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.share-status {
+  min-height: 1.5em;
+  margin: 0.25rem 0;
+}
+
+.share-hint {
+  font-size: 0.9rem;
+  margin-bottom: 0;
+}
